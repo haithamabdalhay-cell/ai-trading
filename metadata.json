@@ -1,0 +1,8 @@
+{
+  "name": "Aurum Desk — AI Gold Trading Committee",
+  "description": "Multi-agent AI trading intelligence system for Gold (XAUUSD) with independent specialist analysis, anti-herding debate engine, consistency auditing, risk guardian veto, and MT5 quant data synchronization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
