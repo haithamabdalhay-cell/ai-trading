@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   buildDeterministicBaselineRun,
-  DEFAULT_ECONOMIC_CALENDAR,
   recalculateAgentReliability,
 } from '../src/engine/quant.ts';
 import type {
@@ -28,17 +27,38 @@ const SAMPLE_MT5_PATH = path.resolve(
   'public/assets/aistudio/COMMODITIES_QUANT_DATA_8ceaa48a.json',
 );
 
+// These IDs were shipped as placeholder/demo events, not as a live economic calendar.
+// Remove them from existing persistent stores during load so they cannot trigger risk vetoes.
+const DEMO_CALENDAR_EVENT_IDS = new Set([
+  'evt-us-pce',
+  'evt-fed-minutes',
+  'evt-us-claims',
+  'evt-us-cpi',
+]);
+
+function removeDemoCalendarEvents(store: AppStore): boolean {
+  if (!Array.isArray(store.calendar)) {
+    store.calendar = [];
+    return true;
+  }
+  const filtered = store.calendar.filter((event) => !DEMO_CALENDAR_EVENT_IDS.has(event.id));
+  if (filtered.length === store.calendar.length) return false;
+  store.calendar = filtered;
+  return true;
+}
+
 export function loadSampleMt5Payload(): Mt5QuantPayload {
   const raw = fs.readFileSync(SAMPLE_MT5_PATH, 'utf-8');
   return JSON.parse(raw) as Mt5QuantPayload;
 }
 
 function buildSeedHistory(payload: Mt5QuantPayload): CommitteeRunRecord[] {
+  // Seed examples must not use a fabricated economic calendar either.
   const baseRun = buildDeterministicBaselineRun(
     payload,
     'XAUUSD',
     'DEEP_ANALYSIS',
-    DEFAULT_ECONOMIC_CALENDAR,
+    [],
     [],
     'en',
   );
@@ -188,12 +208,11 @@ function buildSeedHistory(payload: Mt5QuantPayload): CommitteeRunRecord[] {
     return cloned;
   });
 
-  // Recalculate current baseline run with seeded reliability
   const currentRun = buildDeterministicBaselineRun(
     payload,
     'XAUUSD',
     'DEEP_ANALYSIS',
-    DEFAULT_ECONOMIC_CALENDAR,
+    [],
     historicalRuns,
     'en',
   );
@@ -205,14 +224,18 @@ function buildSeedHistory(payload: Mt5QuantPayload): CommitteeRunRecord[] {
 let cachedStore: AppStore | null = null;
 
 function ensureStoreLoaded(): AppStore {
-  if (cachedStore) {
-    return cachedStore;
-  }
+  if (cachedStore) return cachedStore;
 
   if (fs.existsSync(STORE_PATH)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf-8')) as AppStore;
       if (parsed && parsed.payload && parsed.payload.commodities) {
+        // Migrate old stores: drop only known built-in demo events, preserve user-entered entries.
+        const changed = removeDemoCalendarEvents(parsed);
+        if (changed) {
+          persistStore(parsed);
+          return parsed;
+        }
         cachedStore = parsed;
         return cachedStore;
       }
@@ -227,7 +250,8 @@ function ensureStoreLoaded(): AppStore {
     ingestSource: 'MT5 Snapshot (COMMODITIES_QUANT_DATA_8ceaa48a.json)',
     lastIngestedAt: new Date().toISOString(),
     treatAsHistoricalSnapshot: true,
-    calendar: structuredClone(DEFAULT_ECONOMIC_CALENDAR),
+    // No real calendar feed is connected, so do not seed events that could be mistaken for news.
+    calendar: [],
     history: buildSeedHistory(samplePayload),
   };
 
@@ -237,9 +261,7 @@ function ensureStoreLoaded(): AppStore {
 }
 
 export function persistStore(store: AppStore): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf-8');
   cachedStore = store;
 }
