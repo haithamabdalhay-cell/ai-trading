@@ -28,8 +28,9 @@ import { DataHubView } from './components/DataHubView';
 import { DebateAuditView } from './components/DebateAuditView';
 import { DecisionOverview } from './components/DecisionOverview';
 import { FullReportDrawer } from './components/FullReportDrawer';
+import { SystemMonitorView } from './components/SystemMonitorView';
 
-type NavTab = 'overview' | 'debate' | 'memory' | 'datahub';
+type NavTab = 'overview' | 'debate' | 'memory' | 'datahub' | 'monitor';
 
 interface ServerStateResponse {
   payload: Mt5QuantPayload;
@@ -178,8 +179,8 @@ export default function App() {
           setReliability(data.reliability);
           setCacheNotice(null);
         }
-      } catch {
-        // Ignore transient background poll errors
+      } catch (err) {
+        console.warn('[App] Background state sync failed:', err instanceof Error ? err.message : String(err));
       }
     }, 5000);
     return () => window.clearInterval(poll);
@@ -559,6 +560,7 @@ export default function App() {
                 { id: 'debate', label: copy.navDebate },
                 { id: 'memory', label: copy.navMemory },
                 { id: 'datahub', label: copy.navDataHub },
+                { id: 'monitor', label: copy.navMonitor },
               ] as const
             ).map((item) => (
               <button
@@ -859,6 +861,10 @@ export default function App() {
                 onEvaluateRun={handleEvaluateRun}
                 onOpenReport={(record) => setDrawerRun(record)}
               />
+            )}
+
+            {activeTab === 'monitor' && (
+              <SystemMonitorView language={language} />
             )}
 
             {activeTab === 'datahub' && (

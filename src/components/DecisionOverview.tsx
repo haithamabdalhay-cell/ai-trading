@@ -11,6 +11,7 @@ import type {
 } from '../engine/types';
 import { t } from '../i18n';
 import { GoldChart } from './GoldChart';
+import { TelegramSummaryActions } from './TelegramSummaryActions';
 
 interface DecisionOverviewProps {
   run: CommitteeRunRecord;
@@ -218,8 +219,13 @@ export const DecisionOverview: React.FC<DecisionOverviewProps> = ({
             </div>
           </div>
 
+          {/* One-Click Telegram Summary (AR/EN Copy + Confirmed Direct Send) */}
+          <div className="mt-5 border-t border-white/[0.07] pt-4">
+            <TelegramSummaryActions run={run} language={language} />
+          </div>
+
           {/* Card Footer Actions (Neutral Elevated — Gold Reserved Strictly for Run Committee) */}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.07] pt-4">
             <button
               type="button"
               onClick={onJumpToDebate}
@@ -247,6 +253,7 @@ export const DecisionOverview: React.FC<DecisionOverviewProps> = ({
             timeframe={timeframe}
             onTimeframeChange={onTimeframeChange}
             language={language}
+            activeRun={run}
             bullInvalidation={bullCase.invalidationPrice}
             bearInvalidation={bearCase.invalidationPrice}
           />

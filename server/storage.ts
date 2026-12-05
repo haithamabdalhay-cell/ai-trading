@@ -10,6 +10,7 @@ import type {
   Mt5QuantPayload,
   OutcomeEvaluation,
 } from '../src/engine/types.ts';
+import { logger } from './logger.ts';
 
 export interface AppStore {
   payload: Mt5QuantPayload;
@@ -239,8 +240,13 @@ function ensureStoreLoaded(): AppStore {
         cachedStore = parsed;
         return cachedStore;
       }
-    } catch {
-      // Fall back to fresh initialization if corrupted
+      logger.warn('storage', 'ensureStoreLoaded', 'store.json missing payload.commodities; reinitializing from sample');
+    } catch (err) {
+      logger.error(
+        'storage',
+        'ensureStoreLoaded',
+        `Failed to parse store.json, falling back to fresh initialization: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -261,9 +267,18 @@ function ensureStoreLoaded(): AppStore {
 }
 
 export function persistStore(store: AppStore): void {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf-8');
-  cachedStore = store;
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf-8');
+    cachedStore = store;
+  } catch (err) {
+    logger.error(
+      'storage',
+      'persistStore',
+      `Failed to persist store.json: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    throw err;
+  }
 }
 
 export function getStore(): AppStore {
