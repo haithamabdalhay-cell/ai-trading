@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { LanguageCode } from '../engine/types';
 import { t } from '../i18n';
+import { GeminiKeysPanel } from './GeminiKeysPanel';
 import { TelegramAlertsPanel } from './TelegramAlertsPanel';
 
 export type HealthState = 'healthy' | 'degraded' | 'down' | 'unknown';
@@ -407,6 +408,13 @@ export const SystemMonitorView: React.FC<SystemMonitorViewProps> = ({ language }
           })}
         </div>
       </section>
+
+      {/* Gemini Primary & Backup API Keys Configuration (Moved from Pop-up) */}
+      <GeminiKeysPanel
+        language={language}
+        serverGeminiHealthy={health?.services?.gemini?.status === 'healthy'}
+        serverGeminiReason={health?.services?.gemini?.reason}
+      />
 
       {/* Telegram Alerts Configuration Panel (Phase 4) */}
       <TelegramAlertsPanel language={language} />

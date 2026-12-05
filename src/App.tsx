@@ -28,6 +28,7 @@ import { DataHubView } from './components/DataHubView';
 import { DebateAuditView } from './components/DebateAuditView';
 import { DecisionOverview } from './components/DecisionOverview';
 import { FullReportDrawer } from './components/FullReportDrawer';
+import { readStoredGeminiKeys } from './components/GeminiKeysPanel';
 import { SystemMonitorView } from './components/SystemMonitorView';
 
 type NavTab = 'overview' | 'debate' | 'memory' | 'datahub' | 'monitor';
@@ -320,9 +321,14 @@ export default function App() {
     setErrorMsg(null);
     setCacheNotice(null);
     try {
+      const storedKeys = readStoredGeminiKeys();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (storedKeys.primary) headers['X-Gemini-Key'] = storedKeys.primary;
+      if (storedKeys.backup) headers['X-Gemini-Backup-Key'] = storedKeys.backup;
+
       const res = await fetch('/api/committee/run', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           symbol,
           timeframe,
@@ -842,6 +848,7 @@ export default function App() {
                 onTimeframeChange={setTimeframe}
                 reliability={reliability}
                 history={history}
+                calendar={calendar}
                 language={language}
                 onOpenReport={(record) => setDrawerRun(record)}
                 onJumpToDebate={() => setActiveTab('debate')}

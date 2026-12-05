@@ -102,7 +102,7 @@ async function startServer() {
   app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Gemini-Key, X-Gemini-Backup-Key');
     if (req.method === 'OPTIONS') {
       res.sendStatus(204);
       return;
@@ -288,6 +288,11 @@ async function startServer() {
         }
       }
 
+      const overrideApiKeys = [
+        req.header('x-gemini-key') || '',
+        req.header('x-gemini-backup-key') || '',
+      ].filter((k) => k.trim().length > 0);
+
       const record = await runLiveCommittee({
         payload: store.payload,
         symbol,
@@ -297,6 +302,7 @@ async function startServer() {
         calendar: store.calendar,
         history: store.history,
         treatAsHistoricalSnapshot,
+        overrideApiKeys,
       });
 
       setBoundedCache(cacheKey, record);

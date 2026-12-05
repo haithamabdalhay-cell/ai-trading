@@ -41,13 +41,27 @@ export class GeminiRateLimitError extends Error {
   }
 }
 
-function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    throw new Error(
-      'GEMINI_API_KEY is not configured. Configure it in Settings > Secrets to run live multi-agent Gemini analysis.',
-    );
+function resolveGeminiApiKeys(overrideKeys?: string[]): string[] {
+  const candidates: string[] = [];
+  if (Array.isArray(overrideKeys)) {
+    for (const k of overrideKeys) {
+      const trimmed = (k || '').trim();
+      if (trimmed && trimmed !== 'MY_GEMINI_API_KEY') candidates.push(trimmed);
+    }
   }
+  const envPrimary = (process.env.GEMINI_API_KEY || '').trim();
+  if (envPrimary && envPrimary !== 'MY_GEMINI_API_KEY') candidates.push(envPrimary);
+  const envBackup = (process.env.GEMINI_API_KEY_2 || '').trim();
+  if (envBackup && envBackup !== 'MY_GEMINI_API_KEY') candidates.push(envBackup);
+  const api2Key = (process.env.API2_API_KEY || '').trim();
+  const api2Url = (process.env.API2_URL || process.env.API2_HEALTH_URL || '').toLowerCase();
+  if (api2Key && (api2Key.startsWith('AIza') || api2Url.includes('generativelanguage.googleapis.com'))) {
+    candidates.push(api2Key);
+  }
+  return Array.from(new Set(candidates));
+}
+
+function createGeminiClient(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -119,7 +133,7 @@ function formatFriendlyGeminiError(err: unknown, language: LanguageCode): Error 
  * when 429 rate limits or 503 high-demand spikes occur.
  */
 async function generateStructuredJson<T>(
-  ai: GoogleGenAI,
+  clients: GoogleGenAI[],
   systemInstruction: string,
   userPrompt: string,
   responseSchema: Record<string, unknown>,
@@ -129,7 +143,9 @@ async function generateStructuredJson<T>(
 ): Promise<T> {
   let lastError: unknown;
 
-  for (let mIdx = 0; mIdx < MODEL_CANDIDATES.length; mIdx += 1) {
+  for (let cIdx = 0; cIdx < clients.length; cIdx += 1) {
+    const ai = clients[cIdx];
+    for (let mIdx = 0; mIdx < MODEL_CANDIDATES.length; mIdx += 1) {
     const model = MODEL_CANDIDATES[mIdx];
     try {
       const config: Record<string, unknown> = {
@@ -165,13 +181,16 @@ async function generateStructuredJson<T>(
         msg.toLowerCase().includes('overloaded');
 
       if (isTransient && mIdx < MODEL_CANDIDATES.length - 1) {
-        // Immediate 0ms failover to next official model with its own independent RPM quota bucket
         continue;
       }
+      if (cIdx < clients.length - 1) {
+        // Failover to backup Gemini API key
+        break;
+      }
 
-      // Non-transient error or all official models temporarily throttled
       throw formatFriendlyGeminiError(lastError, language);
     }
+  }
   }
 
   throw formatFriendlyGeminiError(lastError, language);
@@ -370,14 +389,23 @@ export async function runLiveCommittee(params: {
   calendar: EconomicEvent[];
   history: CommitteeRunRecord[];
   treatAsHistoricalSnapshot: boolean;
+  overrideApiKeys?: string[];
 }): Promise<CommitteeRunRecord> {
-  const { payload, symbol, timeframe, mode, language, calendar, history, treatAsHistoricalSnapshot } = params;
+  const { payload, symbol, timeframe, mode, language, calendar, history, treatAsHistoricalSnapshot, overrideApiKeys } = params;
   const commodity = payload.commodities[symbol];
   if (!commodity) {
     throw new Error(`Symbol ${symbol} not found in MT5 dataset.`);
   }
 
-  const ai = getGeminiClient();
+  const apiKeys = resolveGeminiApiKeys(overrideApiKeys);
+  if (apiKeys.length === 0) {
+    throw new Error(
+      language === 'ar'
+        ? 'مفتاح GEMINI_API_KEY غير مهيأ. أضفه في Railway Variables أو من تبويب مراقبة النظام.'
+        : 'GEMINI_API_KEY is not configured. Configure it in Railway Variables or System Monitor.',
+    );
+  }
+  const ai = apiKeys.map((k) => createGeminiClient(k));
   const audit = auditDataQuality(payload, symbol, calendar, { treatAsHistoricalSnapshot });
   const slices = buildDomainSlices(payload, symbol, calendar);
   const langRule = langDirective(language);

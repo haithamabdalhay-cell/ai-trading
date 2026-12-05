@@ -5,12 +5,14 @@ import type {
   AgentReliabilityMetric,
   CommodityData,
   CommitteeRunRecord,
+  EconomicEvent,
   LanguageCode,
   Stance,
   TimeframeKey,
 } from '../engine/types';
 import { t } from '../i18n';
 import { GoldChart } from './GoldChart';
+import { InlineMarketReportCard } from './InlineMarketReportCard';
 import { TelegramSummaryActions } from './TelegramSummaryActions';
 
 interface DecisionOverviewProps {
@@ -20,6 +22,7 @@ interface DecisionOverviewProps {
   onTimeframeChange: (tf: TimeframeKey) => void;
   reliability: AgentReliabilityMetric[];
   history: CommitteeRunRecord[];
+  calendar: EconomicEvent[];
   language: LanguageCode;
   onOpenReport: (record: CommitteeRunRecord) => void;
   onJumpToDebate: () => void;
@@ -58,6 +61,7 @@ export const DecisionOverview: React.FC<DecisionOverviewProps> = ({
   onTimeframeChange,
   reliability,
   history,
+  calendar,
   language,
   onOpenReport,
   onJumpToDebate,
@@ -259,6 +263,9 @@ export const DecisionOverview: React.FC<DecisionOverviewProps> = ({
           />
         </div>
       </div>
+
+      {/* EMBEDDED MARKET ANALYSIS REPORT CARD (Replaces Pop-up Modal) */}
+      <InlineMarketReportCard run={run} calendar={calendar} language={language} />
 
       {/* SECONDARY ROW: Compact Dual Confidence Matrix + Compact Recent Decisions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
